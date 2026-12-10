@@ -1,0 +1,298 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Portfolio Project",
+      "description": "A curated modern interior architecture project showcased in Dr Interiors.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Project title."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Living Spaces", "Kitchens & Dining", "Master Suites", "Commercial"],
+          "description": "Interior space category."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "City or district location."
+        },
+        "areaSqFt": {
+          "type": "number",
+          "description": "Interior area in square feet."
+        },
+        "year": {
+          "type": "integer",
+          "description": "Completion year."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1200,
+          "description": "Architectural brief and execution summary."
+        },
+        "materials": {
+          "type": "array",
+          "description": "Up to 6 primary interior materials."
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400000,
+          "description": "Project cover image asset path or compact data URL."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the project spans two bento columns."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the studio admin who created the record."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "title",
+        "category",
+        "location",
+        "areaSqFt",
+        "year",
+        "summary",
+        "materials",
+        "imageUrl",
+        "featured",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BookedSlot": {
+      "title": "Booked Consultation Slot",
+      "description": "Non-PII public lock record preventing double-booking of a date and time slot.",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ISO date YYYY-MM-DD."
+        },
+        "timeSlot": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "description": "Human-readable time slot label."
+        },
+        "tierId": {
+          "type": "string",
+          "enum": ["discovery", "space-audit", "turnkey-blueprint"],
+          "description": "Selected consultation package tier."
+        },
+        "bookingId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Reference ID of the private booking document."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["reserved", "cancelled"],
+          "description": "Slot availability status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["date", "timeSlot", "tierId", "bookingId", "status", "createdAt"]
+    },
+    "Booking": {
+      "title": "Consultation Booking & Receipt",
+      "description": "Private client consultation booking record and simulated payment receipt.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated client UID."
+        },
+        "slotKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Deterministic slot document ID."
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Client full name."
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "description": "Client contact email."
+        },
+        "clientPhone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 30,
+          "description": "Client phone number."
+        },
+        "projectAddress": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 240,
+          "description": "Site or residence address."
+        },
+        "projectNotes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000,
+          "description": "Optional architectural brief notes."
+        },
+        "tierId": {
+          "type": "string",
+          "enum": ["discovery", "space-audit", "turnkey-blueprint"],
+          "description": "Selected consultation tier ID."
+        },
+        "tierName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Display name of the consultation tier."
+        },
+        "amountUsd": {
+          "type": "number",
+          "description": "Paid consultation fee in USD."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Appointment date YYYY-MM-DD."
+        },
+        "timeSlot": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "description": "Appointment time label."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["card", "upi"],
+          "description": "Simulated checkout method."
+        },
+        "paymentMask": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "description": "Masked card last-4 or masked UPI handle."
+        },
+        "receiptNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 40,
+          "pattern": "^DRI-[A-Z0-9\\-]+$",
+          "description": "Unique booking receipt code."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "completed", "cancelled"],
+          "description": "Booking lifecycle status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "slotKey",
+        "clientName",
+        "clientEmail",
+        "clientPhone",
+        "projectAddress",
+        "projectNotes",
+        "tierId",
+        "tierName",
+        "amountUsd",
+        "date",
+        "timeSlot",
+        "paymentMethod",
+        "paymentMask",
+        "receiptNumber",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "Studio Administrator",
+      "description": "Trusted studio administrator allowlist document.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Public portfolio works curated by Dr Interiors studio admins."
+    },
+    "/booked_slots/{slotKey}": {
+      "schema": { "$ref": "#/entities/BookedSlot" },
+      "description": "Public non-PII slot reservation locks linked atomically to bookings."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Private client consultation bookings and simulated payment receipts."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Explicit studio administrator records."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Dr Interiors",
+  "description": "Modern interior architecture studio featuring an editorial portfolio, studio project manager, consultation slot booking with Card/UPI checkout, and a layered Concept Studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

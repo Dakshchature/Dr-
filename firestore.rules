@@ -1,0 +1,216 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'dakshchature18@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'location', 'areaSqFt', 'year',
+          'summary', 'materials', 'imageUrl', 'featured',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'category', 'location', 'areaSqFt', 'year',
+          'summary', 'materials', 'imageUrl', 'featured',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.category in ['Living Spaces', 'Kitchens & Dining', 'Master Suites', 'Commercial'] &&
+        data.location is string && data.location.size() >= 2 && data.location.size() <= 100 &&
+        data.areaSqFt is number && data.areaSqFt > 0 && data.areaSqFt <= 500000 &&
+        data.year is int && data.year >= 1990 && data.year <= 2035 &&
+        data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 1200 &&
+        data.materials is list && data.materials.size() >= 1 && data.materials.size() <= 6 &&
+        data.materials[0] is string && data.materials[0].size() <= 60 &&
+        data.imageUrl is string && data.imageUrl.size() <= 400000 &&
+        data.featured is bool &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdBy.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBookedSlot(data) {
+      return data.keys().hasAll(['date', 'timeSlot', 'tierId', 'bookingId', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['date', 'timeSlot', 'tierId', 'bookingId', 'status', 'createdAt']) &&
+        data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.timeSlot is string && data.timeSlot.size() >= 4 && data.timeSlot.size() <= 20 &&
+        data.tierId in ['discovery', 'space-audit', 'turnkey-blueprint'] &&
+        isValidId(data.bookingId) &&
+        data.status in ['reserved', 'cancelled'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'ownerId', 'slotKey', 'clientName', 'clientEmail', 'clientPhone',
+          'projectAddress', 'projectNotes', 'tierId', 'tierName', 'amountUsd',
+          'date', 'timeSlot', 'paymentMethod', 'paymentMask', 'receiptNumber',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'slotKey', 'clientName', 'clientEmail', 'clientPhone',
+          'projectAddress', 'projectNotes', 'tierId', 'tierName', 'amountUsd',
+          'date', 'timeSlot', 'paymentMethod', 'paymentMask', 'receiptNumber',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.slotKey) &&
+        data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 100 &&
+        data.clientEmail is string && data.clientEmail.size() >= 5 && data.clientEmail.size() <= 160 &&
+        data.clientPhone is string && data.clientPhone.size() >= 7 && data.clientPhone.size() <= 30 &&
+        data.projectAddress is string && data.projectAddress.size() >= 3 && data.projectAddress.size() <= 240 &&
+        data.projectNotes is string && data.projectNotes.size() <= 1000 &&
+        data.tierId in ['discovery', 'space-audit', 'turnkey-blueprint'] &&
+        data.tierName is string && data.tierName.size() >= 2 && data.tierName.size() <= 80 &&
+        data.amountUsd is number && data.amountUsd > 0 && data.amountUsd <= 50000 &&
+        data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.timeSlot is string && data.timeSlot.size() >= 4 && data.timeSlot.size() <= 20 &&
+        data.paymentMethod in ['card', 'upi'] &&
+        data.paymentMask is string && data.paymentMask.size() >= 4 && data.paymentMask.size() <= 64 &&
+        data.receiptNumber is string && data.receiptNumber.size() >= 6 && data.receiptNumber.size() <= 40 &&
+        data.receiptNumber.matches('^DRI-[A-Z0-9\\-]+$') &&
+        data.status in ['confirmed', 'completed', 'cancelled'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Startup connection validation document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Studio admin allowlist (read-only from client)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Public portfolio projects
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if true;
+      allow create: if isValidId(projectId) &&
+        isAdmin() &&
+        isValidProject(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId) &&
+        isAdmin() &&
+        isValidProject(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'location', 'areaSqFt', 'year',
+          'summary', 'materials', 'imageUrl', 'featured', 'updatedAt'
+        ]);
+      allow delete: if isValidId(projectId) && isAdmin();
+    }
+
+    // Public non-PII slot availability locks
+    match /booked_slots/{slotKey} {
+      allow get: if isValidId(slotKey);
+      allow list: if true;
+      allow create: if isValidId(slotKey) &&
+        isVerifiedUser() &&
+        isValidBookedSlot(incoming()) &&
+        incoming().status == 'reserved' &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+        getAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.ownerId == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.slotKey == slotKey;
+      allow update: if isValidId(slotKey) &&
+        isValidBookedSlot(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().date == existing().date &&
+        incoming().timeSlot == existing().timeSlot &&
+        incoming().bookingId == existing().bookingId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
+        (
+          isAdmin() ||
+          (
+            isVerifiedUser() &&
+            get(/databases/$(database)/documents/bookings/$(existing().bookingId)).data.ownerId == request.auth.uid &&
+            existing().status == 'reserved' &&
+            incoming().status == 'cancelled'
+          )
+        );
+      allow delete: if isValidId(slotKey) && (
+        isAdmin() ||
+        (
+          isVerifiedUser() &&
+          get(/databases/$(database)/documents/bookings/$(existing().bookingId)).data.ownerId == request.auth.uid &&
+          getAfter(/databases/$(database)/documents/bookings/$(existing().bookingId)).data.status == 'cancelled'
+        )
+      );
+    }
+
+    // Private client consultation bookings & receipts
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) &&
+        isVerifiedUser() &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() &&
+        (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(bookingId) &&
+        isVerifiedUser() &&
+        isValidBooking(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'confirmed' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/booked_slots/$(incoming().slotKey));
+      allow update: if isValidId(bookingId) &&
+        isValidBooking(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().slotKey == existing().slotKey &&
+        incoming().receiptNumber == existing().receiptNumber &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        (
+          isAdmin() ||
+          (
+            isVerifiedUser() &&
+            existing().ownerId == request.auth.uid &&
+            existing().status == 'confirmed' &&
+            incoming().status == 'cancelled'
+          )
+        );
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+  }
+}
