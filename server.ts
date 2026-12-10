@@ -9,7 +9,12 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
-const isProduction = process.env.NODE_ENV === 'production';
+const distDir = path.resolve(__dirname, 'dist');
+const distIndex = path.join(distDir, 'index.html');
+const isDev =
+  process.argv.includes('--dev') &&
+  process.env.NODE_ENV !== 'production' &&
+  !process.env.K_SERVICE;
 
 function createImageBetaClient() {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -33,31 +38,40 @@ async function startServer() {
   app.use(express.json({ limit: '5mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, studio: 'Dr Interiors' });
+    res.json({ ok: true, studio: 'DR Interior Works' });
   });
 
   app.post('/api/studio/generate-layers', async (req, res) => {
     try {
       const { prompt, roomType, drawingMode, thinkingDepth } = req.body ?? {};
       if (typeof prompt !== 'string' || prompt.trim().length < 4) {
-        res.status(400).json({ error: 'Please provide a descriptive interior concept prompt (at least 4 characters).' });
+        res.status(400).json({
+          error: 'Please provide a descriptive interior concept prompt (at least 4 characters).',
+        });
         return;
       }
 
       const imageBetaAi = createImageBetaClient();
       if (!imageBetaAi) {
         res.status(403).json({
-          error: 'A paid Gemini API key is required in Settings > Secrets to generate new layered SVGs with Nano Banana 3.',
+          error:
+            'A paid Gemini API key is required in Settings > Secrets to generate new layered SVGs with Nano Banana 3.',
         });
         return;
       }
 
-      const safeRoom = typeof roomType === 'string' && roomType.trim() ? roomType.trim() : 'Modern Luxury Residence';
-      const safeMode = typeof drawingMode === 'string' && drawingMode.trim() ? drawingMode.trim() : 'Architectural Floor Plan';
+      const safeRoom =
+        typeof roomType === 'string' && roomType.trim()
+          ? roomType.trim()
+          : 'Modern Luxury Residence';
+      const safeMode =
+        typeof drawingMode === 'string' && drawingMode.trim()
+          ? drawingMode.trim()
+          : 'Architectural Floor Plan';
       const level = thinkingDepth === 'HIGH' ? ThinkingLevel.HIGH : ThinkingLevel.MEDIUM;
 
       const composedPrompt = [
-        `Create a clean, well-organized layered architectural SVG (${safeMode}) for Dr Interiors.`,
+        `Create a clean, well-organized layered architectural SVG (${safeMode}) for DR Interior Works in Bengaluru.`,
         `Space type: ${safeRoom}.`,
         `Design brief: ${prompt.trim()}.`,
         `Group architectural elements into clear, semantic <g> layers (such as Structural Walls, Built-In Millwork, Furniture & Seating, Lighting & Fixtures, and Room Labels & Dimensions).`,
@@ -100,7 +114,8 @@ async function startServer() {
 
       if (!svgContent) {
         res.status(502).json({
-          error: 'Nano Banana 3 did not return an image/svg+xml layer payload. Please refine your prompt and try again.',
+          error:
+            'Nano Banana 3 did not return an image/svg+xml layer payload. Please refine your prompt and try again.',
         });
         return;
       }
@@ -110,16 +125,26 @@ async function startServer() {
         previewDataUrl: previewDataUrl || null,
         commentary: commentary.trim() || null,
       });
-    } catch (error: unknown) {
-      const errObj = error as { status?: number; message?: string };
-      const status = typeof errObj?.status === 'number' && errObj.status >= 400 ? errObj.status : 500;
-      const message = errObj?.message || 'Unable to generate layered SVG concept.';
+    } catch (error) {
+      const errObj =
+        error && typeof error === 'object' ? error : { message: String(error) };
+      const rawStatus = 'status' in errObj ? errObj.status : undefined;
+      const status = typeof rawStatus === 'number' && rawStatus >= 400 ? rawStatus : 500;
+      const rawMessage = 'message' in errObj ? errObj.message : undefined;
+      const message =
+        typeof rawMessage === 'string' && rawMessage
+          ? rawMessage
+          : 'Unable to generate layered SVG concept.';
       console.error('Concept Layer generation failed:', message);
       res.status(status).json({ error: message });
     }
   });
 
-  if (!isProduction) {
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API route not found.' });
+  });
+
+  if (isDev) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -127,24 +152,24 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
     app.use((_req, res) => {
-      const indexFile = path.join(distDir, 'index.html');
-      if (fs.existsSync(indexFile)) {
-        res.sendFile(indexFile);
+      if (fs.existsSync(distIndex)) {
+        res.sendFile(distIndex);
       } else {
-        res.status(404).send('Build output not found. Run npm run build.');
+        res.status(503).send('Production build not found. Run npm run build first.');
       }
     });
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Dr Interiors studio server running on http://0.0.0.0:${PORT}`);
+    console.log(
+      `DR Interior Works server listening on http://0.0.0.0:${PORT} (${isDev ? 'dev' : 'production'})`,
+    );
   });
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start Dr Interiors server:', err);
+  console.error('Failed to start DR Interior Works server:', err);
   process.exit(1);
 });
